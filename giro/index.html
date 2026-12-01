@@ -199,8 +199,8 @@ function teamRows(tipo){
       const v=ps.reduce((a,n)=>a+today[n],0)/ps.length;
       const pc=ps.filter(n=>CONTRO[n]);const d=ctrOn&&pc.length?pc.reduce((a,n)=>a+today[n]/IVA-CONTRO[n],0)/pc.length:null;
       return{...t,v,d,k:ps.length};}
-    const ps=t.pdv.filter(n=>BASE[n]||JPG_AC_EXTRA[n]);
-    const tot=n=>(BASE[n]?BASE[n][0]:JPG_AC_EXTRA[n])+(today[n]!=null?today[n]/IVA:0);
+    const ps=t.pdv.filter(n=>(n in BASE)||(n in JPG_AC_EXTRA));
+    const tot=n=>((n in BASE)?BASE[n][0]:JPG_AC_EXTRA[n])+(today[n]!=null?today[n]/IVA:0);
     const v=ps.reduce((a,n)=>a+tot(n),0)/ps.length;
     const pa=ps.filter(n=>BASE[n]);const sAc=pa.reduce((a,n)=>a+tot(n),0),sAp=pa.reduce((a,n)=>a+BASE[n][1],0);
     return{...t,v,d:(sAc-sAp)/pa.length,p:(sAc-sAp)/sAp*100,k:ps.length};
