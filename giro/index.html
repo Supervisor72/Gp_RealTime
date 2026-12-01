@@ -115,7 +115,7 @@ const fmt=v=>String(Math.abs(Math.round(v))).replace(/\B(?=(\d{3})+(?!\d))/g,'.'
 const eur=v=>'€ '+(v<0?'−':'')+fmt(v);
 const sgn=v=>(v>=0?'+':'−')+'€ '+fmt(v);
 
-let today={};      // nome -> venduto ivato
+let today={};let PARZ={},PARZ_ORA=null;const mailSet=new Set();      // nome -> venduto ivato
 let arrivedAt={};  // nome -> ms
 let view='day', prevPit={}, prevOrder={}, firstLoad=true, lastFetch=null;
 
@@ -144,9 +144,10 @@ function ingest(payload){
     for(const m of (th.messages||[])){
       if(!isToday(m.date))continue;
       const name=findPdv(m.subject,m.sender), v=parseVal(m.snippet);
-      if(name&&v!=null){ if(next[name]==null){arrivedAt[name]=Date.now(); if(!firstLoad) rc(`🏁 <b>${name.toUpperCase()}</b> taglia il traguardo · ${eur(v)}`);} next[name]=v; }
+      if(name&&v!=null){ const nuovo=!mailSet.has(name); mailSet.add(name); if(nuovo){arrivedAt[name]=Date.now(); if(!firstLoad) rc(`🏁 <b>${name.toUpperCase()}</b> taglia il traguardo · ${eur(v)}`);} next[name]=v; }
     }
   }
+  for(const n in PARZ)if(!mailSet.has(n))next[n]=PARZ[n];
   today=next; firstLoad=false; render();
 }
 
@@ -214,7 +215,7 @@ const H=44,FUGA=4,els={};
 function render(){
   const D=dayRows();const got=D.filter(r=>!r.pit).length;
   D.forEach((r,i)=>{if(!r.pit&&entryPos[r.n]==null)entryPos[r.n]=i;});
-  altimetria(got);maglie(D);
+  altimetria(mailSet.size);maglie(D);
   const race=document.getElementById('race');
   let R,mode=view;
   if(view==='day'){R=D;}else{R=monthRows();}
@@ -251,8 +252,8 @@ function render(){
   });
   [...race.querySelectorAll('.r')].forEach(c=>{if(!Object.entries(els).some(([k,e])=>e===c&&seen.has(k)))c.remove();});
   if(prevOrder[view])passes.forEach(([r,i])=>{const b=R[i+1];if(b&&i<nF+3)rc(`⚡ <b>${r.n.toUpperCase()}</b> supera ${b.n.toUpperCase()} · ${i+1}° posto`);});
-  if(view==='day'&&prevOrder.day){const left=36-got;if(left>0&&left<=5&&(prevOrder.left!==left))rc(`🚩 Ultimi km: mancano <b>${left} PDV</b> all'arrivo`);if(left===0&&prevOrder.left!==0)rc(`🏆 Tappa conclusa! Vince <b>${R[0].n.toUpperCase()}</b>`);}
-  if(view==='day')prevOrder.left=36-got;
+  if(view==='day'&&prevOrder.day){const left=36-mailSet.size;if(left>0&&left<=5&&(prevOrder.left!==left))rc(`🚩 Ultimi km: mancano <b>${left} PDV</b> all'arrivo`);if(left===0&&prevOrder.left!==0)rc(`🏆 Tappa conclusa! Vince <b>${R[0].n.toUpperCase()}</b>`);}
+  if(view==='day')prevOrder.left=36-mailSet.size;
   prevOrder[view]=Object.fromEntries(R.map((r,i)=>[r.n,i]));prevPit[view]=Object.fromEntries(R.map(r=>[r.n,view==='day'&&!!r.pit]));
   // totali
   const tot=Object.values(today).reduce((a,b)=>a+b,0);
@@ -263,7 +264,7 @@ function render(){
 const hdrs={};function hdr(id,y,html,show){let h=hdrs[id];const race=document.getElementById('race');if(!h){h=document.createElement('div');h.className='sec';hdrs[id]=h;}if(h.parentNode!==race)race.appendChild(h);h.innerHTML=html;h.style.transform=`translateY(${y}px)`;h.style.display=show?'flex':'none';}
 let fbg=null;function bg(y,h){const race=document.getElementById('race');if(!fbg){fbg=document.createElement('div');fbg.className='fugabg';}if(fbg.parentNode!==race)race.prepend(fbg);fbg.style.transform=`translateY(${y}px)`;fbg.style.height=h+'px';fbg.style.display=h?'block':'none';}
 function rc(html){const ul=document.getElementById('rc');if(ul.firstChild&&ul.firstChild.textContent.startsWith('In attesa'))ul.innerHTML='';const li=document.createElement('li');li.innerHTML=`<span style="color:#aaa">${new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})}</span> · ${html}`;ul.prepend(li);while(ul.children.length>12)ul.lastChild.remove();}
-function setUpd(ts){document.getElementById('upd').textContent='agg. '+new Date(ts).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})+' · ogni 30"';}
+function setUpd(ts){document.getElementById('upd').textContent='agg. '+new Date(ts).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})+' · ogni 30"'+(PARZ_ORA&&Object.keys(PARZ).some(n=>!mailSet.has(n))?' · parziale '+PARZ_ORA:'');}
 function showMsg(h,btn){const m=document.getElementById('msg');m.innerHTML=h;m.classList.add('show');}
 function hideMsg(){document.getElementById('msg').classList.remove('show');}
 function switchTo(v){view=v;document.getElementById('tDay').classList.toggle('on',v==='day');document.getElementById('tDelta').classList.toggle('on',v==='delta');const race=document.getElementById('race');race.innerHTML='';render();}
@@ -285,7 +286,17 @@ const API_URL = "https://script.google.com/macros/s/AKfycbyv38OZ7wqCNztjtpQFred5
 let CHIAVE="";try{CHIAVE=localStorage.getItem("trony_pw")||"";}catch(e){}
 const OGNI_SECONDI = 30;
 function liveOn(on){document.getElementById('live').classList.toggle('off',!on);}
+
+async function fetchParz(){
+  try{const r=await fetch('parziale.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();
+    const d=new Date(),k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+    if(j.data!==k||!j.valori)return;
+    if(j.ora!==PARZ_ORA){PARZ=j.valori;PARZ_ORA=j.ora;rc(`⏱️ Rilevamento intermedio ore <b>${j.ora}</b>`);
+      const next={...today};for(const n in PARZ)if(!mailSet.has(n))next[n]=PARZ[n];today=next;render();}
+  }catch(e){}
+}
 async function fetchOnce(){
+  fetchParz();
   if(!API_URL.startsWith('https://script.google.com')){showMsg('Manca l\'URL della web app Apps Script in index.html (API_URL). Intanto puoi provare la demo.');return;}
   if(!CHIAVE){askPw();return;}
   try{
