@@ -209,7 +209,7 @@ function teamRows(tipo){
 function renderSquadre(){const el=document.getElementById('sq');if(!el)return;const tipo=view==='day'?'giorno':'mese';const T=teamRows(tipo);
   el.innerHTML=`<h3>Classifica a squadre <em style="font-style:normal;color:var(--pink);letter-spacing:0">media per PDV</em></h3>`+T.map((t,i)=>{
     let d='';if(t.d!=null){d=`<span class="${t.d>=0?'pos':'neg'}"><b style="font-size:13px">${(t.d>=0?'+':'−')+'€ '+fmt(t.d)}</b>`+(tipo==='mese'?`<br><span style="font-size:10px;opacity:.85">${(t.p>=0?'+':'−')+Math.abs(t.p).toFixed(1).replace('.',',')}%</span>`:'')+'</span>';}
-    return `<div class="sqr${t.me?' me':''}"><span class="dor">${t.v==null?'–':i+1}</span><span class="dot" style="background:${t.col}"></span><span class="n">${t.nome.toUpperCase()}${t.me?' ★':''}<i>${t.sup} · ${t.pdv.length} PDV</i></span><span class="v">${t.v==null?'—':eur(t.v)}</span><span class="d">${d}</span></div>`;}).join('')+`<div class="foot" style="margin-top:4px">${tipo==='giorno'?'Media del venduto di oggi (IVA incl.) sui PDV della squadra già arrivati. A destra: scarto medio per PDV dalla controcifra 2025 (netto).':'Media del venduto mese netto per PDV. A destra: delta medio per PDV vs 2025 e %.'} Roma e Perugia contano nella media ma non nei delta. Cesena fuori dalle squadre.</div>`;}
+    return `<div class="sqr${t.me?' me':''}"><span class="dor">${t.v==null?'–':i+1}</span><span class="dot" style="background:${t.col}"></span><span class="n">${t.nome.toUpperCase()}${t.me?' ★':''}<i>${t.sup} · ${t.pdv.length} PDV</i></span><span class="v">${t.v==null?'—':eur(t.v)}</span><span class="d">${d}</span></div>`;}).join('')+`<div class="foot" style="margin-top:4px">${tipo==='giorno'?'Media del venduto di oggi (IVA incl.) sui PDV della squadra già arrivati. A destra: scarto medio per PDV dalla controcifra 2025 (netto).':'Media del venduto mese netto per PDV. A destra: delta medio per PDV vs 2025 e %.'} I PDV senza dati 2025 contano nella media ma non nei delta. Cesena fuori dalle squadre.</div>`;}
 const H=44,FUGA=4,els={};
 function render(){
   const D=dayRows();const got=D.filter(r=>!r.pit).length;
@@ -350,7 +350,7 @@ async function scaricaJpg(tipo){
       else{ctx.font=`800 26px ${T.font}`;ctx.fillText((t.d>=0?'+':'−')+'€ '+fmt(t.d),W-60,y+RH/2+2);}}
     ctx.textAlign='left';});
   ctx.textBaseline='alphabetic';ctx.fillStyle=T.mut;ctx.font=`600 19px ${T.font}`;
-  ctx.fillText(tipo==='giorno'?'Squadre: media venduto per PDV; a destra scarto medio dalla controcifra (Roma/Perugia fuori dai delta)':'Squadre: media venduto mese per PDV; a destra delta medio vs 2025 (Roma/Perugia fuori dai delta)',60,H-78);
+  ctx.fillText(tipo==='giorno'?'Squadre: media venduto per PDV; a destra scarto medio dalla controcifra (PDV senza 2025 fuori dai delta)':'Squadre: media venduto mese per PDV; a destra delta medio vs 2025 (PDV senza 2025 fuori dai delta)',60,H-78);
   ctx.textBaseline='alphabetic';
 
   ctx.fillStyle=T.mut;ctx.font=`600 22px ${T.font}`;ctx.fillText('★ = PDV di Diego'+(tipo==='mese'?' · a destra: delta mese in € vs 2025 (netto IVA)':'')+(tipo==='giorno'&&controPct('Pescara',1)!=null?' · a destra: scarto in € dalla controcifra 2025 (netto IVA)':'')+(tipo==='giorno'?` · ${Object.keys(today).length}/36 mail arrivate`:''),60,H-42);
