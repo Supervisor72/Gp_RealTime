@@ -194,23 +194,23 @@ const SQUADRE=[
  {nome:'Legnano',sup:'Nicola',col:'#2e9e4f',pdv:['Città di Castello','Perugia','Rieti','Viterbo']}];
 // media per PDV del venduto (Roma/Perugia inclusi); delta medio solo sui PDV con anno precedente
 function teamRows(tipo){
+  // classifica: miglior delta % vs anno precedente a parità di PDV (solo PDV con dato 2025)
   const ctrOn=controPct('Pescara',1)!=null;
   return SQUADRE.map(t=>{
-    if(tipo==='giorno'){const ps=t.pdv.filter(n=>today[n]!=null&&NAMES.includes(n));if(!ps.length)return{...t,v:null,k:0};
-      const v=ps.reduce((a,n)=>a+today[n],0)/ps.length;
-      const pc=ps.filter(n=>CONTRO[n]);const d=ctrOn&&pc.length?pc.reduce((a,n)=>a+today[n]/IVA-CONTRO[n],0)/pc.length:null;
-      return{...t,v,d,k:ps.length};}
-    const ps=t.pdv.filter(n=>(n in BASE)||(n in JPG_AC_EXTRA));
-    const tot=n=>((n in BASE)?BASE[n][0]:JPG_AC_EXTRA[n])+(today[n]!=null?today[n]/IVA:0);
-    const v=ps.reduce((a,n)=>a+tot(n),0)/ps.length;
-    const pa=ps.filter(n=>BASE[n]);const sAc=pa.reduce((a,n)=>a+tot(n),0),sAp=pa.reduce((a,n)=>a+BASE[n][1],0);
-    return{...t,v,d:(sAc-sAp)/pa.length,p:(sAc-sAp)/sAp*100,k:ps.length};
+    let ps,ac,ap;
+    if(tipo==='giorno'){ if(!ctrOn)return{...t,v:null,k:0};
+      ps=t.pdv.filter(n=>today[n]!=null&&CONTRO[n]>0); ac=n=>today[n]/IVA; ap=n=>CONTRO[n]; }
+    else{ ps=t.pdv.filter(n=>BASE[n]&&BASE[n][1]>0); ac=n=>BASE[n][0]+(today[n]!=null?today[n]/IVA:0); ap=n=>BASE[n][1]; }
+    if(!ps.length)return{...t,v:null,k:0};
+    const sAc=ps.reduce((a,n)=>a+ac(n),0),sAp=ps.reduce((a,n)=>a+ap(n),0);
+    return{...t,v:(sAc-sAp)/sAp*100,d:sAc-sAp,k:ps.length};
   }).sort((a,b)=>(b.v==null)-(a.v==null)||(b.v||0)-(a.v||0));
 }
+const pctS=p=>(p>=0?'+':'−')+Math.abs(p).toFixed(1).replace('.',',')+'%';
 function renderSquadre(){const el=document.getElementById('sq');if(!el)return;const tipo=view==='day'?'giorno':'mese';const T=teamRows(tipo);
-  el.innerHTML=`<h3>Classifica a squadre <em style="font-style:normal;color:var(--pink);letter-spacing:0">media per PDV</em></h3>`+T.map((t,i)=>{
-    let d='';if(t.d!=null){d=`<span class="${t.d>=0?'pos':'neg'}"><b style="font-size:13px">${(t.d>=0?'+':'−')+'€ '+fmt(t.d)}</b>`+(tipo==='mese'?`<br><span style="font-size:10px;opacity:.85">${(t.p>=0?'+':'−')+Math.abs(t.p).toFixed(1).replace('.',',')}%</span>`:'')+'</span>';}
-    return `<div class="sqr${t.me?' me':''}"><span class="dor">${t.v==null?'–':i+1}</span><span class="dot" style="background:${t.col}"></span><span class="n">${t.nome.toUpperCase()}${t.me?' ★':''}<i>${t.sup} · ${t.pdv.length} PDV</i></span><span class="v">${t.v==null?'—':eur(t.v)}</span><span class="d">${d}</span></div>`;}).join('')+`<div class="foot" style="margin-top:4px">${tipo==='giorno'?'Media del venduto di oggi (IVA incl.) sui PDV della squadra già arrivati. A destra: scarto medio per PDV dalla controcifra 2025 (netto).':'Media del venduto mese netto per PDV. A destra: delta medio per PDV vs 2025 e %.'} I PDV senza dati 2025 contano nella media ma non nei delta. Cesena fuori dalle squadre.</div>`;}
+  el.innerHTML=`<h3>Classifica a squadre <em style="font-style:normal;color:var(--pink);letter-spacing:0">delta vs 2025 a parità di PDV</em></h3>`+T.map((t,i)=>{
+    const d=t.v==null?'':`<span class="${t.d>=0?'pos':'neg'}"><b style="font-size:13px">${(t.d>=0?'+':'−')+'€ '+fmt(t.d)}</b></span>`;
+    return `<div class="sqr${t.me?' me':''}"><span class="dor">${t.v==null?'–':i+1}</span><span class="dot" style="background:${t.col}"></span><span class="n">${t.nome.toUpperCase()}${t.me?' ★':''}<i>${t.sup} · ${t.k}/${t.pdv.length} PDV a confronto</i></span><span class="v ${t.v==null?'':(t.v>=0?'pos':'neg')}">${t.v==null?'—':pctS(t.v)}</span><span class="d">${d}</span></div>`;}).join('')+`<div class="foot" style="margin-top:4px">Vince la squadra con il miglior delta % vs 2025 sui soli PDV che hanno il dato 2025 (${tipo==='giorno'?'venduto di oggi netto IVA vs controcifra':'mese netto vs mese 2025'}). A destra il delta in € della squadra. Cesena fuori dalle squadre.</div>`;}
 const H=44,FUGA=4,els={};
 function render(){
   const D=dayRows();const got=D.filter(r=>!r.pit).length;
@@ -349,7 +349,7 @@ async function scaricaJpg(tipo){
 
   // ---- classifica a squadre ----
   ctx.textBaseline='alphabetic';ctx.fillStyle=T.ink;ctx.font=`900 34px ${T.font}`;ctx.fillText('CLASSIFICA A SQUADRE',60,sqTop+44);
-  {const w=ctx.measureText('CLASSIFICA A SQUADRE').width;ctx.fillStyle=T.accent;ctx.font=`700 22px ${T.font}`;ctx.fillText('media per PDV',60+w+16,sqTop+44);}
+  {const w=ctx.measureText('CLASSIFICA A SQUADRE').width;ctx.fillStyle=T.accent;ctx.font=`700 22px ${T.font}`;ctx.fillText('delta vs 2025 a parità di PDV',60+w+16,sqTop+44);}
   ctx.fillStyle=T.ink;ctx.fillRect(60,sqTop+60,W-120,3);ctx.textBaseline='middle';
   TR.forEach((t,i)=>{const y=sqTop+80+i*RH;
     ctx.fillStyle=t.me?T.mineBg:(i%2?T.row2:T.row);rr(ctx,40,y,W-80,RH-8,12);ctx.fill();
@@ -357,14 +357,12 @@ async function scaricaJpg(tipo){
     ctx.fillStyle=medal?'#1d1d1f':T.posInk;ctx.font=`900 28px ${T.font}`;ctx.textAlign='center';ctx.fillText(t.v==null?'–':String(i+1),84,y+RH/2+2);
     ctx.beginPath();ctx.arc(150,y+RH/2-4,13,0,Math.PI*2);ctx.fillStyle=t.col;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#1d1d1f';ctx.stroke();
     ctx.textAlign='left';ctx.fillStyle=t.me?T.mineInk:T.ink;ctx.font=`900 27px ${T.font}`;const nm=t.nome.toUpperCase()+(t.me?'  ★':'');ctx.fillText(nm,176,y+RH/2-7);
-    ctx.fillStyle=T.mut;ctx.font=`600 17px ${T.font}`;ctx.fillText(`${t.sup} · ${t.pdv.length} PDV`+(tipo==='giorno'&&t.k<t.pdv.length?` (${t.k} in classifica)`:''),176,y+RH/2+15);
-    ctx.textAlign='right';ctx.fillStyle=T.ink;ctx.font=`800 30px ${T.font}`;ctx.fillText(t.v==null?'—':eur(t.v),760,y+RH/2+2);
-    if(t.d!=null){const gc=t.d>=0?T.up:T.dn;ctx.fillStyle=gc;
-      if(tipo==='mese'){ctx.font=`800 24px ${T.font}`;ctx.fillText((t.d>=0?'+':'−')+'€ '+fmt(t.d),W-60,y+RH/2-8);ctx.font=`600 17px ${T.font}`;ctx.fillText((t.p>=0?'+':'−')+Math.abs(t.p).toFixed(1).replace('.',',')+'%',W-60,y+RH/2+14);}
-      else{ctx.font=`800 26px ${T.font}`;ctx.fillText((t.d>=0?'+':'−')+'€ '+fmt(t.d),W-60,y+RH/2+2);}}
+    ctx.fillStyle=T.mut;ctx.font=`600 17px ${T.font}`;ctx.fillText(`${t.sup} · ${t.k}/${t.pdv.length} PDV a confronto`,176,y+RH/2+15);
+    ctx.textAlign='right';ctx.fillStyle=t.v==null?T.ink:(t.v>=0?T.up:T.dn);ctx.font=`900 32px ${T.font}`;ctx.fillText(t.v==null?'—':pctS(t.v),760,y+RH/2+2);
+    if(t.v!=null){ctx.fillStyle=t.d>=0?T.up:T.dn;ctx.font=`800 24px ${T.font}`;ctx.fillText((t.d>=0?'+':'−')+'€ '+fmt(t.d),W-60,y+RH/2+2);}
     ctx.textAlign='left';});
   ctx.textBaseline='alphabetic';ctx.fillStyle=T.mut;ctx.font=`600 19px ${T.font}`;
-  ctx.fillText(tipo==='giorno'?'Squadre: media venduto per PDV; a destra scarto medio dalla controcifra (PDV senza 2025 fuori dai delta)':'Squadre: media venduto mese per PDV; a destra delta medio vs 2025 (PDV senza 2025 fuori dai delta)',60,H-78);
+  ctx.fillText('Squadre: miglior delta % vs 2025 a parità di PDV (solo PDV con dato 2025); a destra delta € squadra',60,H-78);
   ctx.textBaseline='alphabetic';
 
   ctx.fillStyle=T.mut;ctx.font=`600 22px ${T.font}`;ctx.fillText('★ = PDV di Diego'+(tipo==='mese'?' · a destra: delta mese in € vs 2025 (netto IVA)':'')+(tipo==='giorno'&&controPct('Pescara',1)!=null?' · a destra: scarto in € dalla controcifra 2025 (netto IVA)':'')+(tipo==='giorno'?` · ${Object.keys(today).length}/36 mail arrivate`:''),60,H-42);
