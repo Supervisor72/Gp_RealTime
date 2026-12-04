@@ -147,7 +147,7 @@ function ingest(payload){
       if(name&&v!=null){ const nuovo=!mailSet.has(name); mailSet.add(name); if(nuovo){arrivedAt[name]=Date.now(); if(!firstLoad) rc(`🏁 <b>${name.toUpperCase()}</b> taglia il traguardo · ${eur(v)}`);} next[name]=v; }
     }
   }
-  for(const n in PARZ)if(!mailSet.has(n))next[n]=PARZ[n];
+  if(parzAttivo())for(const n in PARZ)if(!mailSet.has(n))next[n]=PARZ[n];
   today=next; firstLoad=false; render();
 }
 
@@ -288,7 +288,9 @@ let CHIAVE="";try{CHIAVE=localStorage.getItem("trony_pw")||"";}catch(e){}
 const OGNI_SECONDI = 30;
 function liveOn(on){document.getElementById('live').classList.toggle('off',!on);}
 
+function parzAttivo(){const d=new Date();return d.getHours()*60+d.getMinutes()<19*60+20;}
 async function fetchParz(){
+  if(!parzAttivo()){ if(PARZ_ORA!=null){const next={};for(const n of mailSet)if(today[n]!=null)next[n]=today[n];PARZ={};PARZ_ORA=null;today=next;rc('🔄 Ore 19:20 · parziali azzerati, ora contano solo i venduti serali');render();} return; }
   try{const r=await fetch('parziale.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();
     const d=new Date(),k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
     if(j.data!==k||!j.valori)return;
