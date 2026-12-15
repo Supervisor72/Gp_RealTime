@@ -65,6 +65,7 @@ body{background:var(--bg);font-family:Inter,system-ui,sans-serif;color:var(--ink
 .msg{display:none;background:#fff;border:2px solid var(--pink);border-radius:10px;padding:9px 12px;font-size:13px;margin:10px 0}.msg.show{display:block}
 .msg button,.btn{border:0;background:var(--pink);color:#fff;font:700 13px Inter,sans-serif;padding:8px 13px;border-radius:30px;cursor:pointer;margin-top:6px}
 .btn.g{background:var(--ink)}
+.btn.ms{background:#fff;color:var(--ink);border:1.5px solid var(--ink);margin-top:0;padding:6px 11px}.btn.ms.on{background:var(--pink);color:#fff;border-color:var(--pink)}
 .foot{font-size:11px;color:#8a6f7b;margin-top:12px;line-height:1.4}
 .tot{display:flex;gap:8px;margin-top:12px}.tot div{flex:1;padding:8px 10px}.tot small{display:block;font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#8a6f7b}.tot b{font-size:17px}
 .pw{position:fixed;inset:0;background:rgba(251,238,242,.97);display:none;align-items:center;justify-content:center;z-index:99;padding:20px}.pw>div{background:#fff;border:3px solid #1d1d1f;border-radius:16px;padding:22px;width:100%;max-width:340px;text-align:center}.pw h3{font:900 26px 'Playfair Display',Georgia,serif;margin-bottom:4px}.pw p{color:#8a6f7b;font-size:13px;margin-bottom:12px}.pw input{width:100%;padding:12px;border-radius:30px;border:2px solid #e9c2d1;font-size:16px;text-align:center;margin-bottom:10px}.pw button{width:100%;padding:12px;border:0;border-radius:30px;background:#e0457b;color:#fff;font:800 15px Inter,sans-serif;cursor:pointer}.pw .err{color:#d92b2b;font-size:13px;min-height:16px;margin-top:8px}</style></head><body>
@@ -78,6 +79,7 @@ body{background:var(--bg);font-family:Inter,system-ui,sans-serif;color:var(--ink
 <g id="axis" font-family="Inter" font-size="10" font-weight="800"></g></svg></div>
 <div class="mj-row" id="maglie"></div>
 <div class="tabs"><button id="tDay" class="on">Tappa di oggi</button><button id="tDelta">Classifica mese</button></div>
+<div id="msort" style="display:none;gap:6px;margin:8px 0;flex-wrap:wrap;font-size:13px"><span style="align-self:center;font-weight:700">Ordina:</span><button class="btn ms on" data-s="v">Venduto</button><button class="btn ms" data-s="pd">Delta % mese ▼ (+ → −)</button><button class="btn ms" data-s="pa">Delta % mese ▲ (− → +)</button></div>
 <div class="race" id="race"></div>
 <div class="sq" id="sq"></div>
 <div class="tot" id="tot" style="display:none"></div>
@@ -108,7 +110,7 @@ const CONTRO=_D.contro||{};
 function controPct(n,v){const d=new Date(),k=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");if(k!==CONTRO_DATE||!CONTRO[n]||v==null)return null;return (v/IVA-CONTRO[n])/CONTRO[n]*100;}
 // AC netto al '+AC_AL+' anche per Roma e Perugia (senza anno precedente)
 const AC_EXTRA=Object.fromEntries(Object.keys(_ac).filter(n=>!_D.ap[n]).map(n=>[n,_ac[n]]));
-function monthRows(){return NAMES.map(n=>{const ac=BASE[n]?BASE[n][0]:AC_EXTRA[n];const t=today[n]!=null?today[n]/IVA:0;const tot=ac+t;const ap=BASE[n]?BASE[n][1]:null;return{n,v:tot,t,ap,p:ap?(tot-ap)/ap*100:null,pit:today[n]==null};}).sort((a,b)=>b.v-a.v);}
+function monthRows(){return NAMES.map(n=>{const ac=BASE[n]?BASE[n][0]:AC_EXTRA[n];const t=today[n]!=null?today[n]/IVA:0;const tot=ac+t;const ap=BASE[n]?BASE[n][1]:null;return{n,v:tot,t,ap,p:ap?(tot-ap)/ap*100:null,pit:today[n]==null};}).sort(msortFn);}
 const CODE=Object.fromEntries(PDV), NAMES=PDV.map(p=>p[0]);
 const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/[^A-Z]/g,'');
 const KEY=Object.fromEntries(NAMES.map(n=>[norm(n),n]));
@@ -119,6 +121,7 @@ const sgn=v=>(v>=0?'+':'−')+'€ '+fmt(v);
 
 let today={};let PARZ={},PARZ_ORA=null;const mailSet=new Set();      // nome -> venduto ivato
 let arrivedAt={};  // nome -> ms
+let MS='v';function msortFn(a,b){if(MS==='v')return b.v-a.v;const na=a.p==null,nb=b.p==null;if(na!==nb)return na-nb;if(na)return b.v-a.v;return MS==='pd'?b.p-a.p:a.p-b.p;}
 let view='day', prevPit={}, prevOrder={}, firstLoad=true, lastFetch=null;
 
 
@@ -230,7 +233,7 @@ function render(){
   race.style.height=(view==='day'&&nS?stTop+nS*H:grpTop+nG*H)+'px';
   // headers
   const lead=R[0];
-  hdr('h1',y0,view==='day'?`In fuga <em>${nF&&R[nF]&&!R[nF].pit?'vantaggio sul gruppo: '+fmt(R[0].v-R[nF].v)+' €':''}</em>`:`Testa del mese <em>${R[nF]?'vantaggio: '+fmt(R[0].v-R[nF].v)+' €':''}</em>`,nF>0);
+  hdr('h1',y0,view==='day'?`In fuga <em>${nF&&R[nF]&&!R[nF].pit?'vantaggio sul gruppo: '+fmt(R[0].v-R[nF].v)+' €':''}</em>`:MS!=='v'?(MS==='pd'?'Miglior delta % del mese':'Peggior delta % del mese'):`Testa del mese <em>${R[nF]?'vantaggio: '+fmt(R[0].v-R[nF].v)+' €':''}</em>`,nF>0);
   bg(fugaTop,fugaH);
   hdr('h2',grpHead,view==='day'?'Il gruppo':'Il gruppo',nG>0);
   hdr('h3',stHead,'Staccati · mail non arrivata',view==='day'&&nS>0);
@@ -269,7 +272,8 @@ function rc(html){const ul=document.getElementById('rc');if(ul.firstChild&&ul.fi
 function setUpd(ts){document.getElementById('upd').textContent='agg. '+new Date(ts).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})+' · ogni 30"'+(PARZ_ORA&&Object.keys(PARZ).some(n=>!mailSet.has(n))?' · parziale '+PARZ_ORA:'');}
 function showMsg(h,btn){const m=document.getElementById('msg');m.innerHTML=h;m.classList.add('show');}
 function hideMsg(){document.getElementById('msg').classList.remove('show');}
-function switchTo(v){view=v;document.getElementById('tDay').classList.toggle('on',v==='day');document.getElementById('tDelta').classList.toggle('on',v==='delta');const race=document.getElementById('race');race.innerHTML='';render();}
+function switchTo(v){view=v;document.getElementById('tDay').classList.toggle('on',v==='day');document.getElementById('tDelta').classList.toggle('on',v==='delta');document.getElementById('msort').style.display=v==='delta'?'flex':'none';const race=document.getElementById('race');race.innerHTML='';render();}
+document.querySelectorAll('.ms').forEach(b=>b.onclick=()=>{MS=b.dataset.s;document.querySelectorAll('.ms').forEach(x=>x.classList.toggle('on',x===b));prevOrder.delta=null;document.getElementById('race').innerHTML='';render();});
 document.getElementById('tDay').onclick=()=>switchTo('day');document.getElementById('tDelta').onclick=()=>switchTo('delta');
 const TAPPE=['Gran Sasso – Campo Imperatore','Blockhaus','Monte Zoncolan','Passo Gavia','Tre Cime di Lavaredo','Mortirolo','Colle delle Finestre','Passo Fedaia – Marmolada','Passo Pordoi','Passo Giau','Alpe di Siusi','Santuario di Oropa','Montevergine','Etna','Sestriere','Passo San Pellegrino','Monte Grappa','Madonna di Campiglio','Strade Bianche – Montalcino','Cervinia','Campitello Matese','Prati di Tivo','Passo dello Stelvio','Corno alle Scale','Bormio 2000','Santuario di Oropa','Passo del Mortirolo – Black Friday','Monte Zoncolan – Black Friday','Passo Gavia – Black Friday','Bassano – Monte Grappa','Verona – Arena'];
 const TAPPE_MESE={12:["Gran Sasso – Campo Imperatore", "Blockhaus", "Tre Cime di Lavaredo", "Colle delle Finestre", "Passo Fedaia – Marmolada", "Passo Pordoi", "Passo Giau", "Alpe di Siusi – Immacolata", "Montevergine", "Etna", "Sestriere", "Passo San Pellegrino", "Madonna di Campiglio", "Strade Bianche – Montalcino", "Cervinia", "Campitello Matese", "Prati di Tivo", "Plan de Corones", "Monte Terminillo", "Passo Sella", "Passo Valparola", "Lago Laceno", "Monte Amiata", "Passo Manghen – Vigilia di Natale", "Natale – giornata di riposo", "Passo Rolle – Santo Stefano", "Passo Campolongo", "Colle dell'Agnello", "Croce d'Aune", "Passo del Tonale"]};
@@ -321,7 +325,7 @@ document.getElementById('refresh').onclick=fetchOnce;
 const JPG_THEME={bg:'#fbeef2',band:'#e0457b',ink:'#1d1d1f',mut:'#8a6f7b',accent:'#e0457b',row:'#ffffff',row2:'#fff7fa',posBg:'#1d1d1f',posInk:'#fff',gold:'#f2a7c3',silver:'#e6e6ea',bronze:'#f4c9a8',mineBg:'#ffd7e6',mineInk:'#b8135a',up:'#13a35a',dn:'#d92b2b',font:"Inter,system-ui,sans-serif",italic:false,title:'GIRO TRONY',dayLabel:`TAPPA ${GG} · ${NOME_TAPPA.toUpperCase()}`,monthLabel:'CLASSIFICA DEL MESE',file:'Giro_Trony'};
 // ---------- SCARICA JPG ----------
 const JPG_DAY=()=>NAMES.map(n=>({n,v:today[n],pit:today[n]==null})).sort((a,b)=>(a.pit-b.pit)||((b.v||0)-(a.v||0))||a.n.localeCompare(b.n));
-const JPG_MONTH=()=>NAMES.map(n=>{const ac=BASE[n]?BASE[n][0]:JPG_AC_EXTRA[n];const t=today[n]!=null?today[n]/IVA:0;const tot=ac+t;const ap=BASE[n]?BASE[n][1]:null;return{n,v:tot,ap,p:ap?(tot-ap)/ap*100:null};}).sort((a,b)=>b.v-a.v);
+const JPG_MONTH=()=>NAMES.map(n=>{const ac=BASE[n]?BASE[n][0]:JPG_AC_EXTRA[n];const t=today[n]!=null?today[n]/IVA:0;const tot=ac+t;const ap=BASE[n]?BASE[n][1]:null;return{n,v:tot,ap,p:ap?(tot-ap)/ap*100:null};}).sort(msortFn);
 const JPG_AC_EXTRA=Object.fromEntries(Object.keys(_ac).filter(n=>!_D.ap[n]).map(n=>[n,_ac[n]]));
 function rr(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
 async function scaricaJpg(tipo){
@@ -333,7 +337,7 @@ async function scaricaJpg(tipo){
   if(T.band){ctx.fillStyle=T.band;ctx.fillRect(0,0,W,12);}
   const now=new Date(),dd=now.toLocaleDateString('it-IT',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'}),hh=now.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
   ctx.textBaseline='alphabetic';ctx.fillStyle=T.ink;ctx.font=`900 ${T.italic?'italic ':''}64px ${T.font}`;ctx.fillText(T.title,60,110);
-  ctx.fillStyle=T.accent;{const lbl=tipo==='giorno'?(T.dayLabel||'VENDUTO DI OGGI'):(T.monthLabel||'CLASSIFICA MESE');let fs=38;do{ctx.font=`800 ${fs}px ${T.font}`;fs--;}while(ctx.measureText(lbl).width>W-120&&fs>18);ctx.fillText(lbl,60,165);}
+  ctx.fillStyle=T.accent;{const lbl=tipo==='giorno'?(T.dayLabel||'VENDUTO DI OGGI'):(T.monthLabel||'CLASSIFICA MESE')+(MS==='pd'?' · DELTA % (+ → −)':MS==='pa'?' · DELTA % (− → +)':'');let fs=38;do{ctx.font=`800 ${fs}px ${T.font}`;fs--;}while(ctx.measureText(lbl).width>W-120&&fs>18);ctx.fillText(lbl,60,165);}
   ctx.fillStyle=T.mut;ctx.font=`600 26px ${T.font}`;ctx.fillText(`${dd} · ore ${hh}`+(tipo==='giorno'?' · IVA inclusa':' · netto IVA, AC + oggi'),60,208);
   const lead=R[0]&&R[0].v||0;ctx.textBaseline='middle';
   R.forEach((r,i)=>{const y=top+i*RH, mine=MINE.has(r.n), pit=tipo==='giorno'&&r.pit;
