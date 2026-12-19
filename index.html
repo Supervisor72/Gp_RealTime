@@ -75,7 +75,7 @@ body{min-height:100vh;padding:14px 12px 120px;max-width:720px;margin:0 auto}
 <body>
 <div class="top">
   <div class="flag"></div>
-  <div class="ttl"><b>GP TRONY <i>LIVE</i></b><span id="sub">Venduti serali · Novembre</span></div>
+  <div class="ttl"><b>GP TRONY <i>LIVE</i></b><span id="sub">Venduti serali · <script>document.write(["Gennaio","Febbraio","Marzo","Aprile","Maggio","Giugno","Luglio","Agosto","Settembre","Ottobre","Novembre","Dicembre"][new Date().getMonth()])</script></span></div>
   <div class="live off" id="live"><i></i>LIVE</div>
 </div>
 <div class="msg" id="msg"></div>
@@ -166,7 +166,7 @@ function rows(){
     const arr=NAMES.map(n=>({n,v:today[n],pit:today[n]==null}));
     arr.sort((a,b)=>(a.pit-b.pit)||((b.v||0)-(a.v||0))||a.n.localeCompare(b.n));
     const lead=arr[0]&&!arr[0].pit?arr[0].v:0;
-    return arr.map((r,i)=>{const cp=r.pit?null:controPct(r.n,r.v);if(cp!=null){const dif=r.v/IVA-CONTRO[r.n];return {...r,main:eur(r.v),gap:(dif>=0?'+':'−')+fmt(dif),cls:'',gcls:dif>=0?'pos-g':'neg'};}return {...r,main:r.pit?'—':eur(r.v),gap:r.pit?'PIT':(i===0?'LEADER':'−'+eur(lead-r.v).slice(2))};});
+    return arr.map((r,i)=>{const cp=r.pit?null:controPct(r.n,r.v);if(cp!=null){const dif=r.v/IVA-CONTRO[r.n];return {...r,main:eur(r.v),gap:(dif>=0?'+':'−')+fmt(dif),cls:'',gcls:dif>=0?'pos-g':'neg'};}return {...r,main:r.pit?'—':eur(r.v),gap:r.pit?'PIT':(controPct('Pescara',1)!=null&&!CONTRO[r.n]?((NO_DELTA[_k.slice(0,7)]||[]).includes(r.n)?'in apertura':'nuovo'):i===0?'LEADER':'−'+eur(lead-r.v).slice(2))};});
   }
   const arr=Object.keys(BASE).map(n=>{const [ac,ap]=BASE[n];const t=today[n]!=null?today[n]/IVA:0;const acn=ac+t;return{n,ac:acn,ap,d:acn-ap,p:(acn-ap)/ap*100,pit:today[n]==null};});
   arr.sort((a,b)=>b.p-a.p);
